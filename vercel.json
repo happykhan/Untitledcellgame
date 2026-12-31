@@ -1,0 +1,9 @@
+{
+  "redirects": [
+    {
+      "source": "/:path*",
+      "destination": "https://cellgame.happykhan.com/:path*",
+      "permanent": false
+    }
+  ]
+}

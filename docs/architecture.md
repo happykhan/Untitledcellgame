@@ -45,3 +45,16 @@ Append `?stats=1` for opt-in engine frame-rate, draw-call, triangle and resource
 - [Phaser Graphics tradeoffs](https://docs.phaser.io/phaser/concepts/gameobjects/graphics)
 
 Lineage scores are stored under `ucg_lineage_scores`; earlier `ucg_scores` records are left intact. The shared last-name key is unchanged. Traits and survival costs are defined in `config.mjs` and `domain/game-rules.mjs`, with the learning intent and deliberate biological abstractions documented in README.md.
+
+## Production hosting
+
+The public game is https://cellgame.happykhan.com/ on Cloudflare Pages (project `cellgame-happykhan`). Pages uses direct uploads. Pushing to GitHub alone does not update the game. Deploy a clean export of the intended commit with only the runtime files. Confirm the target is the existing Pages project before deploying.
+
+```sh
+release=$(git rev-parse HEAD)
+out=$(mktemp -d)
+git archive "$release" index.html hud.css game.js src thumb.svg vendor | tar -x -C "$out"
+wrangler pages deploy "$out" --project-name=cellgame-happykhan --branch=main --commit-hash="$release" --force
+```
+
+The legacy Vercel project follows GitHub main. Its vercel.json returns a reversible 307 to the same path on the canonical host. Keep this file out of the Pages upload. Existing high scores are browser-local and remain tied to the previous origin.
