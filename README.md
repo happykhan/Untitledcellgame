@@ -4,7 +4,7 @@ A simplified learning game about bacterial survival, adaptation and reproduction
 
 Built with Phaser 3 gameplay and a Three.js microscopy renderer. No build step or package installation required. Serve the files over HTTP.
 
-**Play now:** https://cellgame-eight.vercel.app
+**Play now:** https://cellgame.happykhan.com
 
 ---
 
