@@ -19,7 +19,7 @@ export function swimInFluid({
   const moving = power > 0;
   const target = moving ? Math.atan2(direction.y, direction.x) : heading;
   const error = angleDifference(target, heading);
-  const targetTurn = tumbling ? tumbleDirection * 7 : moving ? clamp(error * 5, -3.2, 3.2) : 0;
+  const targetTurn = tumbling ? tumbleDirection * 7 : moving ? clamp(error * 7, -5.6, 5.6) : 0;
   turnRate += (targetTurn - turnRate) * (1 - Math.exp(-18 * dt));
   let turn = turnRate * dt;
   if (!tumbling && moving && Math.abs(turn) > Math.abs(error)) {

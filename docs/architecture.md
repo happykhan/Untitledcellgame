@@ -4,7 +4,7 @@ The game uses Phaser 3 for gameplay, Arcade bodies, input and small transient ef
 
 ## One owner per responsibility
 
-A native button invokes a named callback supplied by GameScene. Keyboard commands invoke the same operation. Both command guards and HUD display values use `getAbilityAvailability`. Held pointer input supplies a dead-zone filtered, capped direction vector; the scene applies `swimInFluid`: bounded body rotation, axial thrust, strong transverse drag and convergence to ambient flow. The shared pure model also moves neighbouring cells. WASD/arrows supply a normalised desired direction. Three Phaser pointers support abilities while steering; cancellation and focus loss clear the gesture.
+A native button invokes a named callback supplied by GameScene. Keyboard commands invoke the same operation. Both command guards and HUD display values use `getAbilityAvailability`. Held pointer input supplies a dead-zone filtered, capped direction vector; the scene applies `swimInFluid`: bounded body rotation, axial thrust, strong transverse drag and convergence to ambient flow. The shared pure model also moves neighbouring cells. WASD/arrows supply a normalised desired direction. Native pointer capture keeps steering active while crossing controls. Secondary touches activate abilities independently of mouse clicks. Pointer cancellation and focus loss clear the gesture.
 
 GameScene owns active simulation time. HUD and final score use `getRunScore`; neither adjusts the clock using wall time. The scene submits appearance snapshots to the world view. The world is drawn on the Phaser scene's render event, after its camera updates. This keeps 3D objects and 2D effect positions aligned and avoids a second animation loop.
 

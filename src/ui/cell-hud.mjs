@@ -16,6 +16,7 @@ export default class CellHUD {
     this.root = document.createElement("div");
     this.root.className = "cell-hud";
     this.root.innerHTML = `
+      <div class="swim-bearing" hidden aria-hidden="true"></div>
       <div class="hud-top">
         <div class="energy-panel">
           <div class="energy-label"><span>Energy</span><strong data-energy></strong></div>
@@ -36,6 +37,7 @@ export default class CellHUD {
       </div>
       <div class="pause-banner" hidden><h1>Adrift</h1><p>Your microscopic world is paused.</p><button data-action="resume">Resume swimming</button></div>`;
     document.body.appendChild(this.root);
+    this.bearing = this.root.querySelector(".swim-bearing");
     this.energy = this.root.querySelector("[data-energy]");
     this.fill = this.root.querySelector("[data-energy-fill]");
     this.track = this.root.querySelector(".energy-track");
@@ -57,12 +59,24 @@ export default class CellHUD {
       pause: onTogglePause,
       resume: onTogglePause,
     };
-    this.root.addEventListener("click", (event) => {
+    const activate = (event) => {
       const button = event.target.closest("[data-action]");
       if (!button || button.disabled) return;
       actions[button.dataset.action]();
       if (!["pause", "resume"].includes(button.dataset.action)) button.blur();
+    };
+    this.root.addEventListener("click", activate);
+    // Browsers may omit click for the second thumb while the first steers.
+    this.root.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "touch" || event.isPrimary) return;
+      event.preventDefault();
+      activate(event);
     });
+  }
+
+  positionBearing(x, y) {
+    if (this.bearing.hidden) return;
+    this.bearing.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
   }
 
   setPaused(paused) {
@@ -73,13 +87,18 @@ export default class CellHUD {
   }
 
   update(state, time) {
+    this.bearing.hidden = !state.hint;
+    if (state.hint) {
+      this.bearing.classList.toggle("danger", state.hint.danger);
+      this.bearing.style.transform = `rotate(${state.hint.angle}rad) translateX(54px)`;
+    }
     this.energy.textContent = `${state.energy} / ${state.maxEnergy}`;
     this.fill.style.width = `${Math.min(100, (state.energy / state.maxEnergy) * 100)}%`;
     this.track.setAttribute("aria-valuenow", state.energy);
     this.track.setAttribute("aria-valuemax", state.maxEnergy);
     this.track.querySelector("i").style.left = `${state.divisionPercent}%`;
     this.root.dataset.energy = state.energyState;
-    this.caption.textContent = state.energyCaption;
+    this.caption.textContent = state.hint?.danger ? "Swim away now!" : state.energyCaption;
     this.score.textContent = state.score;
     this.temperature.textContent = state.temperature;
     this.temperature.dataset.stress = state.temperatureStress;

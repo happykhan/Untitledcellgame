@@ -10,6 +10,25 @@ import {
   MAX_GENES,
 } from "../domain/game-rules.mjs";
 
+export function survivalHint({ player, predator, foodGroup, engulfing, energy }) {
+  const dx = player.x - predator.x;
+  const dy = player.y - predator.y;
+  if (engulfing || dx * dx + dy * dy < 300 ** 2)
+    return { angle: Math.atan2(dy, dx), danger: true };
+  if (energy > DIVISION_ENERGY) return null;
+  let nearest = Infinity, angle;
+  for (const food of foodGroup.getChildren()) {
+    if (!food.active) continue;
+    const x = food.x - player.x, y = food.y - player.y;
+    const distance = x * x + y * y;
+    if (distance < nearest) {
+      nearest = distance;
+      angle = Math.atan2(y, x);
+    }
+  }
+  return nearest === Infinity ? null : { angle, danger: false };
+}
+
 export default function createHudState(state) {
   const target = findConjugationTarget(
     state.player,
@@ -22,6 +41,7 @@ export default function createHudState(state) {
   const temperatureStress = state.temp > 42 ? "hot" : state.temp < 30 ? "cold" : "none";
   const temperatureLabels = { hot: "Heat stress", cold: "Cold stress", none: "Optimal" };
   return {
+    hint: survivalHint(state),
     energy,
     maxEnergy: MAX_ENERGY,
     divisionPercent: (DIVISION_ENERGY / MAX_ENERGY) * 100,

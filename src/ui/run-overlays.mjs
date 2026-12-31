@@ -17,11 +17,11 @@ export function showInstructions({ isMobile, onStart }) {
         <h1 id="intro-title">Live. Adapt. Multiply.</h1>
         <p class="intro-lead">Build a lineage in a changing microscopic world.</p>
         <ol class="intro-steps">
-          <li><strong>Feed</strong><span>Nutrients supply energy. Swimming and stress spend it.</span></li>
+          <li><strong>Feed</strong><span>Follow the arrow to orange food. Each bite adds 22 energy.</span></li>
           <li><strong>Adapt</strong><span>Take up loose DNA, or conjugate with a neighbour to copy a useful trait.</span></li>
           <li><strong>Divide</strong><span>Build over 150 energy. Divide into two cells that both keep your traits. Each descendant earns 1,000 points.</span></li>
         </ol>
-        <p class="intro-danger">Keep clear of the large red predator.</p>
+        <p class="intro-danger">When the arrow turns red, follow it away from the predator.</p>
         <p class="intro-controls">${isMobile ? "Hold and drag to steer. Release to stop. Use your other thumb for abilities." : "WASD / arrows move · drag to steer · Space tumble<br>F divide · B burst · C conjugate"}</p>
         <button class="intro-start">Start swimming</button>
       </div>`;

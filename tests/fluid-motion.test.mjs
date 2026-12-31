@@ -62,3 +62,10 @@ test("turns remain stable across 30, 60 and 120 Hz", () => {
     assert.ok(result.velocity.y > 265);
   }
 });
+
+test("a held reversal reaches escape speed in under 0.8 seconds", () => {
+  for (const fps of [30, 60, 120]) {
+    const result = advance(initial({ direction: { x: -1, y: 0 } }), 0.78, fps);
+    assert.ok(result.velocity.x < -245);
+  }
+});

@@ -9,3 +9,5 @@ esbuild vendor/three-exports.mjs --bundle --minify --format=esm --outfile=vendor
 ```
 
 This expects `three@0.186.1` and esbuild in the development environment. Do not hand-edit the generated bundle. Upstream: https://github.com/mrdoob/three.js/tree/r186
+
+Phaser 3.60.0 comes from https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js (MIT, see PHASER-LICENSE.md). Served locally so startup requires no third-party connection.

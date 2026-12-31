@@ -144,7 +144,14 @@ export default class GameScene extends Phaser.Scene {
           pickup.setVisible(mode === "2d");
       },
     });
-    const drawWorld = () => this.worldView.draw();
+    const drawWorld = () => {
+      this.worldView.draw();
+      const camera = this.cameras.main;
+      this.hud.positionBearing(
+        (this.player.x - camera.worldView.x) * camera.zoom,
+        (this.player.y - camera.worldView.y) * camera.zoom,
+      );
+    };
     this.events.on("render", drawWorld);
     this.worldView.update(this.viewport, createWorldRenderState(this), 0);
     this._createHUD();
@@ -538,7 +545,9 @@ export default class GameScene extends Phaser.Scene {
 
   _updatePredator(delta) {
     const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, this.predator.x, this.predator.y);
-    if (dist < 300) {
+    if (this.engulfing) {
+      this.predator.body.setVelocity(0, 0);
+    } else if (dist < 300) {
       this.physics.moveToObject(this.predator, this.player, 130);
     } else {
       if (!this.predator.wanderTimer || this.predator.wanderTimer <= 0) {
@@ -561,7 +570,8 @@ export default class GameScene extends Phaser.Scene {
       this.time.now,
     );
     const resist = this.activeGenes.has("MEMBRANE");
-    let pulseCount = resist ? 6 : 2;
+    // Allow a reaction and an axial U-turn before the final escape check.
+    let pulseCount = resist ? 9 : 6;
     const doPulse = () => {
       if (Math.hypot(this.player.x - this.predator.x, this.player.y - this.predator.y) > 88) {
         this.engulfing = false;
@@ -776,7 +786,7 @@ export default class GameScene extends Phaser.Scene {
 
   _setupTouch() {
     this.swimInput = new SwimInput({
-      input: this.input,
+      input: this.game.canvas,
       guide: new SwimGuide(),
       canSwim: () => canControlCell(this),
     });

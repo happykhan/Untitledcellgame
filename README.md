@@ -32,7 +32,7 @@ Take up floating DNA through **transformation**, or copy a useful trait from a l
 ### Mechanics
 
 - **NPC bacteria** — wander the world; each carries 1–2 genes. They compete for nutrients and can donate useful genes. Fast repeated contacts or bacteriocin can kill rivals and release DNA, but do not earn points.
-- **Predator** (large red eukaryote) — chases when close. Contact starts engulfment; swim clear before it completes. The Protection trait gives more escape time.
+- **Predator** (large red eukaryote) — chases when close. The predator stops to engulf you on contact. Swim clear within 1.44 seconds (2.16 with protection). The Protection trait gives more escape time.
 - **Fission** (F / DIVIDE button) — requires energy > 150. Splits you into two cells; both cells retain your traits, and the daughter wanders and feeds. The membrane constricts and the two cells separate along the swimming axis. Your remaining energy is halved; your adaptation slots stay filled.
 - **Bacteriocin** (B) — fires an expanding antimicrobial ring; affects nearby rival bacteria and spares descendants. 5-second cooldown, costs 30 energy. Toxin gene increases range.
 - **Conjugation** (C) — extend a pilus to a nearby cell and copy one of its useful genes without removing the donor copy. Takes ~2 seconds; requires proximity.
@@ -42,7 +42,7 @@ Take up floating DNA through **transformation**, or copy a useful trait from a l
 ## Controls
 
 ### Mobile
-- **Hold and drag** the water to aim your swimming direction. The cell turns and then swims along its body axis. Short drags swim slowly; longer drags reach full speed. Release to stop active swimming; ambient flow remains. The stick follows your first finger.
+- **Hold and drag** the water to aim your swimming direction. The cell turns and then swims along its body axis. Short drags swim slowly; longer drags reach full speed. Release to stop active swimming; ambient flow remains. The stick follows your first finger, even across buttons. Reverse with a short drag back after a long stroke. A gold arrow points to food until division is ready. A red arrow takes priority and points away from a pursuing predator.
 - **Tumble / Conjugate / Burst / Divide** sit in a right-thumb cluster. Use a second finger for abilities while steering. Disabled buttons indicate unavailable abilities.
 - **Pause** at the top-right freezes the world. Switching away from the tab also pauses it.
 

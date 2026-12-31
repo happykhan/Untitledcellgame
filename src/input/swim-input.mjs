@@ -20,22 +20,33 @@ export default class SwimInput {
     this.gesture = null;
     this.onDown = (pointer) => {
       if (!canSwim() || this.gesture) return;
-      this.gesture = { id: pointer.id, startX: pointer.x, startY: pointer.y, x: pointer.x, y: pointer.y };
+      input.setPointerCapture(pointer.pointerId);
+      const { pointerId: id, clientX: x, clientY: y } = pointer;
+      this.gesture = { id, startX: x, startY: y, x, y };
     };
     this.onMove = (pointer) => {
-      if (this.gesture?.id !== pointer.id) return;
+      if (this.gesture?.id !== pointer.pointerId) return;
       if (!canSwim()) return this.reset();
-      this.gesture.x = pointer.x;
-      this.gesture.y = pointer.y;
+      // Let the centre travel with long drags so reversing never needs a full-screen swipe.
+      const dx = pointer.clientX - this.gesture.startX;
+      const dy = pointer.clientY - this.gesture.startY;
+      const distance = Math.hypot(dx, dy);
+      if (distance > STICK_RADIUS) {
+        this.gesture.startX = pointer.clientX - dx * STICK_RADIUS / distance;
+        this.gesture.startY = pointer.clientY - dy * STICK_RADIUS / distance;
+      }
+      this.gesture.x = pointer.clientX;
+      this.gesture.y = pointer.clientY;
     };
     this.onUp = (pointer) => {
-      if (this.gesture?.id === pointer.id) this.reset();
+      if (this.gesture?.id === pointer.pointerId) this.reset();
     };
     this.onOut = () => this.reset();
-    input.on("pointerdown", this.onDown);
-    input.on("pointermove", this.onMove);
-    input.on("pointerup", this.onUp);
-    input.on("gameout", this.onOut);
+    input.addEventListener("pointerdown", this.onDown);
+    input.addEventListener("pointermove", this.onMove);
+    input.addEventListener("pointerup", this.onUp);
+    input.addEventListener("lostpointercapture", this.onUp);
+    input.addEventListener("pointercancel", this.onUp);
     lifecycle?.addEventListener("blur", this.onOut);
     lifecycle?.addEventListener("touchcancel", this.onOut);
   }
@@ -46,19 +57,25 @@ export default class SwimInput {
   }
 
   reset() {
+    if (!this.gesture) return;
     this.gesture = null;
     this.guide.clear();
+    this.drawn = null;
   }
 
   draw() {
-    this.guide.update(this.gesture);
+    const g = this.gesture;
+    if (!g || (this.drawn?.x === g.x && this.drawn.y === g.y)) return;
+    this.drawn = { x: g.x, y: g.y };
+    this.guide.update(g);
   }
 
   destroy() {
-    this.input.off("pointerdown", this.onDown);
-    this.input.off("pointermove", this.onMove);
-    this.input.off("pointerup", this.onUp);
-    this.input.off("gameout", this.onOut);
+    this.input.removeEventListener("pointerdown", this.onDown);
+    this.input.removeEventListener("pointermove", this.onMove);
+    this.input.removeEventListener("pointerup", this.onUp);
+    this.input.removeEventListener("lostpointercapture", this.onUp);
+    this.input.removeEventListener("pointercancel", this.onUp);
     this.lifecycle?.removeEventListener("blur", this.onOut);
     this.lifecycle?.removeEventListener("touchcancel", this.onOut);
     this.guide.destroy();

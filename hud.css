@@ -163,3 +163,20 @@ canvas:not(.world-3d) { z-index: 1; }
 @media (max-height: 500px) {
   .hud-message { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); left: 142px; right: 202px; width: auto; transform: none; font-size: 12px; }
 }
+
+.swim-bearing {
+  position: absolute;
+  left: -8px;
+  top: -9px;
+  width: 16px;
+  height: 18px;
+  background: #ffbd57;
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 25% 50%);
+}
+.swim-bearing.danger { background: #ff554f; scale: 1.15; }
+
+/* Leave space for touch targeting near the left edge of the ability cluster. */
+@media (max-width: 350px) {
+  .actions { grid-template-columns: repeat(2, 76px); gap: 6px; }
+  .action strong { font-size: 11px; }
+}

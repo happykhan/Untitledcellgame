@@ -5,6 +5,9 @@ import SwimInput, { getSwimVector } from "../src/input/swim-input.mjs";
 
 function setup() {
   const input = new EventEmitter();
+  input.addEventListener = input.on;
+  input.removeEventListener = input.off;
+  input.setPointerCapture = () => {};
   const lifecycle = new EventTarget();
   let active = true;
   const control = new SwimInput({
@@ -18,12 +21,12 @@ function setup() {
 
 test("steering starts before release, reverses while held and stops on release", () => {
   const { input, control } = setup();
-  input.emit("pointerdown", { id: 1, x: 60, y: 60 });
-  input.emit("pointermove", { id: 1, x: 108, y: 60 });
+  input.emit("pointerdown", { pointerId: 1, clientX: 60, clientY: 60 });
+  input.emit("pointermove", { pointerId: 1, clientX: 108, clientY: 60 });
   assert.deepEqual(control.vector, { x: 1, y: 0 });
-  input.emit("pointermove", { id: 1, x: 12, y: 60 });
+  input.emit("pointermove", { pointerId: 1, clientX: 12, clientY: 60 });
   assert.deepEqual(control.vector, { x: -1, y: 0 });
-  input.emit("pointerup", { id: 1, x: 12, y: 60 });
+  input.emit("pointerup", { pointerId: 1, clientX: 12, clientY: 60 });
   assert.deepEqual(control.vector, { x: 0, y: 0 });
   control.destroy();
   assert.equal(input.eventNames().length, 0);
@@ -31,22 +34,22 @@ test("steering starts before release, reverses while held and stops on release",
 
 test("second finger cannot steal or release steering", () => {
   const { input, control } = setup();
-  input.emit("pointerdown", { id: 1, x: 60, y: 60 });
-  input.emit("pointermove", { id: 1, x: 108, y: 60 });
-  input.emit("pointerdown", { id: 2, x: 100, y: 100 });
-  input.emit("pointermove", { id: 2, x: 20, y: 20 });
-  input.emit("pointerup", { id: 2 });
+  input.emit("pointerdown", { pointerId: 1, clientX: 60, clientY: 60 });
+  input.emit("pointermove", { pointerId: 1, clientX: 108, clientY: 60 });
+  input.emit("pointerdown", { pointerId: 2, clientX: 100, clientY: 100 });
+  input.emit("pointermove", { pointerId: 2, clientX: 20, clientY: 20 });
+  input.emit("pointerup", { pointerId: 2 });
   assert.deepEqual(control.vector, { x: 1, y: 0 });
   control.destroy();
 });
 
-test("cancel, focus loss, leaving the canvas and loss of control clear held input", () => {
-  for (const reason of ["touchcancel", "blur", "gameout", "pause"]) {
+test("cancel, focus loss, lost capture and loss of control clear held input", () => {
+  for (const reason of ["touchcancel", "blur", "lostpointercapture", "pause"]) {
     const { input, control, lifecycle, disable } = setup();
-    input.emit("pointerdown", { id: 1, x: 60, y: 60 });
-    input.emit("pointermove", { id: 1, x: 108, y: 60 });
+    input.emit("pointerdown", { pointerId: 1, clientX: 60, clientY: 60 });
+    input.emit("pointermove", { pointerId: 1, clientX: 108, clientY: 60 });
     if (reason === "pause") disable();
-    else if (reason === "gameout") input.emit(reason);
+    else if (reason === "lostpointercapture") input.emit(reason, { pointerId: 1 });
     else lifecycle.dispatchEvent(new Event(reason));
     assert.deepEqual(control.vector, { x: 0, y: 0 }, reason);
     assert.equal(control.gesture, null);
@@ -60,4 +63,20 @@ test("thumb jitter is ignored, short drags are slower and long diagonals are cap
   assert.ok(slow.x > 0 && slow.x < 0.5);
   const diagonal = getSwimVector({ startX: 0, startY: 0, x: 300, y: 300 });
   assert.ok(Math.abs(Math.hypot(diagonal.x, diagonal.y) - 1) < 1e-10);
+});
+
+test("long drags recenter and stationary touches skip repeated guide writes", () => {
+  const { input, control } = setup();
+  let draws = 0;
+  control.guide.update = () => draws++;
+  input.emit("pointerdown", { pointerId: 4, clientX: 20, clientY: 60 });
+  input.emit("pointermove", { pointerId: 4, clientX: 290, clientY: 60 });
+  control.draw();
+  control.draw();
+  assert.equal(draws, 1);
+  input.emit("pointermove", { pointerId: 4, clientX: 194, clientY: 60 });
+  assert.equal(control.vector.x, -1);
+  input.emit("pointercancel", { pointerId: 4 });
+  assert.equal(control.gesture, null);
+  control.destroy();
 });

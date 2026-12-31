@@ -143,3 +143,14 @@ test("the conjugation action previews the exact useful donor trait", () => {
   });
   assert.equal(createHudState(run).actions.gene.detail, "Copy Motility");
 });
+
+test("danger overrides food and division cues and points away from the predator", () => {
+  const run = state({ foodGroup: { getChildren: () => [
+    { active: false, x: 1, y: 0 }, { active: true, x: 0, y: 20 }, { active: true, x: 40, y: 0 },
+  ] } });
+  assert.deepEqual(createHudState(run).hint, { angle: Math.PI / 2, danger: false });
+  run.energy = 170;
+  assert.equal(createHudState(run).hint, null);
+  run.predator = { x: 85, y: 0 };
+  assert.deepEqual(createHudState(run).hint, { angle: Math.PI, danger: true });
+});
