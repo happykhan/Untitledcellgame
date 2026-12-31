@@ -41,7 +41,7 @@ export function openSheet(id, content, button, onAction, dismissible = false) {
   return { sheet, close };
 }
 
-const keyGuide = "WASD or arrows to swim · Space to tumble · C to copy · B to burst · F to divide";
+const keyGuide = "Swim with WASD or arrows. Hold left click to follow the cursor. Tap Space to tumble · C to copy · B to burst · F to divide";
 const touchGuide = "Drag the water to swim. Lift to coast. Tap abilities with your other thumb.";
 const guide = `<ol class="field-guide">
 <li><i class="specimen rod" aria-hidden="true"></i><span><b>You’re the gold cell.</b> You turn before swimming.</span></li>

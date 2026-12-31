@@ -47,13 +47,15 @@ Take up floating DNA through **transformation**, or copy a useful trait from a l
 - **Pause** at the top-right freezes the world. Switching away from the tab also pauses it. **Traits · Help** opens the same pause screen with carried traits, costs and controls. The circled cell is the current donor.
 
 ### Desktop
+Hold the left mouse button to swim toward the cursor. Move the cursor close to your cell for finer control. Direction keys take priority while held. Release to coast with the current.
+
 | Key | Action |
 |-----|--------|
 | W / ↑ | Aim up and swim |
 | S / ↓ | Aim down and swim |
 | A / ← | Aim left and swim |
 | D / → | Aim right and swim |
-| Space | Tumble |
+| Space | Tumble once per press |
 | F | Fission |
 | B | Bacteriocin |
 | C | Conjugation |

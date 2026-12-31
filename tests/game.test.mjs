@@ -7,6 +7,11 @@ import { getViewportSettings } from "../src/config.mjs";
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 globalThis.Phaser = {
   Scene: class {},
+  Input: { Keyboard: { JustDown(key) {
+    const pressed = key._justDown;
+    key._justDown = false;
+    return pressed;
+  } } },
   Math: {
     Linear: (a, b, t) => a + (b - a) * t,
     Clamp: clamp,
@@ -532,4 +537,26 @@ test("division waits for a transfer so it cannot silently discard the donor", ()
   assert.equal(s.fissioning, true);
   s._completeFission();
   assert.ok(s.daughters[0].genes.has("TOXIN"));
+});
+
+test("desktop taps respond immediately, reverse within 100 ms and Space tumbles once", () => {
+  const s = scene();
+  const keys = { up: { isDown: false }, left: { isDown: false }, right: { isDown: false }, down: { isDown: true }, space: {} };
+  s.cursors = s.wasd = keys;
+  s.swimInput = { vector: { x: 1, y: 0 }, gesture: { mouse: true } };
+  const step = () => s._handleMovement(1000 / 60, 1 / 60);
+  step();
+  assert.ok(s.player.body.velocity.y > 50);
+  for (let i = 0; i < 20; i++) step();
+  keys.down.isDown = false;
+  keys.up.isDown = true;
+  for (let i = 0; i < 6; i++) step();
+  assert.ok(s.player.body.velocity.y < -140);
+  keys.space.isDown = keys.space._justDown = true;
+  step();
+  assert.equal(s.tumbling, true);
+  for (let i = 0; i < 30; i++) step();
+  assert.equal(s.tumbling, false);
+  keys.up.isDown = false;
+  assert.deepEqual(s._swimDirection(), { x: 1, y: 0 });
 });

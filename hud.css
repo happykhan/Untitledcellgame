@@ -509,6 +509,11 @@ canvas:not(.world-3d) {
     font-size: 12px;
   }
 }
+@media (max-width: 1000px) and (pointer: fine) {
+  .movement-hint:after {
+    content: "WASD / arrows";
+  }
+}
 @media (min-width: 1001px) and (pointer: fine) {
   .hud-message,
   .hud-offer {

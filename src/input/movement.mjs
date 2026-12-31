@@ -47,3 +47,23 @@ export function swimInFluid({
     activity: moving && !tumbling ? power : 0,
   };
 }
+
+// A short key tap should move the cell even when it starts facing away.
+// Ease the visible turn independently while retaining drift and a little glide.
+export function swimDesktop(state) {
+  if (state.tumbling) return swimInFluid(state);
+  const { heading, velocity, direction, speed, current, dt } = state;
+  const activity = Math.hypot(direction.x, direction.y);
+  const target = activity ? Math.atan2(direction.y, direction.x) : heading;
+  const turn = clamp(angleDifference(target, heading), -24 * dt, 24 * dt);
+  const response = 1 - Math.exp(-22 * dt);
+  return {
+    heading: heading + turn,
+    turnRate: 0,
+    velocity: {
+      x: velocity.x + (direction.x * speed + current.x - velocity.x) * response,
+      y: velocity.y + (direction.y * speed + current.y - velocity.y) * response,
+    },
+    activity,
+  };
+}

@@ -12,21 +12,29 @@ export function getSwimVector(gesture) {
 }
 
 export default class SwimInput {
-  constructor({ input, guide, canSwim, lifecycle = globalThis.window }) {
+  constructor({ input, guide, canSwim, getCellPosition, lifecycle = globalThis.window }) {
     this.input = input;
+    this.getCellPosition = getCellPosition;
     this.guide = guide;
     this.canSwim = canSwim;
     this.lifecycle = lifecycle;
     this.gesture = null;
     this.onDown = (pointer) => {
       if (!canSwim() || this.gesture) return;
+      const mouse = pointer.pointerType === "mouse";
+      if (mouse && pointer.button !== 0) return;
       input.setPointerCapture(pointer.pointerId);
       const { pointerId: id, clientX: x, clientY: y } = pointer;
-      this.gesture = { id, startX: x, startY: y, x, y };
+      this.gesture = { id, mouse, startX: x, startY: y, x, y };
     };
     this.onMove = (pointer) => {
       if (this.gesture?.id !== pointer.pointerId) return;
       if (!canSwim()) return this.reset();
+      if (this.gesture.mouse) {
+        this.gesture.x = pointer.clientX;
+        this.gesture.y = pointer.clientY;
+        return;
+      }
       // Let the centre travel with long drags so reversing never needs a full-screen swipe.
       const dx = pointer.clientX - this.gesture.startX;
       const dy = pointer.clientY - this.gesture.startY;
@@ -53,6 +61,10 @@ export default class SwimInput {
 
   get vector() {
     if (!this.canSwim()) this.reset();
+    if (this.gesture?.mouse) {
+      const { x, y } = this.getCellPosition();
+      return getSwimVector({ ...this.gesture, startX: x, startY: y });
+    }
     return getSwimVector(this.gesture);
   }
 
@@ -65,7 +77,7 @@ export default class SwimInput {
 
   draw() {
     const g = this.gesture;
-    if (!g || (this.drawn?.x === g.x && this.drawn.y === g.y)) return;
+    if (!g || g.mouse || (this.drawn?.x === g.x && this.drawn.y === g.y)) return;
     this.drawn = { x: g.x, y: g.y };
     this.guide.update(g);
   }

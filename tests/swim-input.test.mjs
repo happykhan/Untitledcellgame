@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import SwimInput, { getSwimVector } from "../src/input/swim-input.mjs";
 
-function setup() {
+function setup(getCellPosition) {
   const input = new EventEmitter();
   input.addEventListener = input.on;
   input.removeEventListener = input.off;
@@ -13,6 +13,7 @@ function setup() {
   const control = new SwimInput({
     input,
     lifecycle,
+    getCellPosition,
     guide: { clear() {}, update() {}, destroy() {} },
     canSwim: () => active,
   });
@@ -77,6 +78,25 @@ test("long drags recenter and stationary touches skip repeated guide writes", ()
   input.emit("pointermove", { pointerId: 4, clientX: 194, clientY: 60 });
   assert.equal(control.vector.x, -1);
   input.emit("pointercancel", { pointerId: 4 });
+  assert.equal(control.gesture, null);
+  control.destroy();
+});
+
+test("a held mouse steers from the visible cell, including when the camera moves", () => {
+  const cell = { x: 100, y: 100 };
+  const { input, control } = setup(() => cell);
+  const event = { pointerType: "mouse", pointerId: 1, clientX: 200, clientY: 100 };
+  input.emit("pointerdown", { ...event, button: 2 });
+  assert.equal(control.gesture, null);
+  input.emit("pointerdown", { ...event, button: 0 });
+  assert.deepEqual(control.vector, { x: 1, y: 0 });
+  cell.x = 180;
+  assert.ok(control.vector.x > 0 && control.vector.x < 0.5);
+  cell.x = 200;
+  assert.deepEqual(control.vector, { x: 0, y: 0 });
+  input.emit("pointermove", { ...event, clientX: 40 });
+  assert.deepEqual(control.vector, { x: -1, y: 0 });
+  input.emit("pointerup", event);
   assert.equal(control.gesture, null);
   control.destroy();
 });

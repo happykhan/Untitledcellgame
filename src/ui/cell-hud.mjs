@@ -35,7 +35,7 @@ export default class CellHUD {
       <div class="lineage-row"><span data-lineage></span><button type="button" data-action="traits" aria-haspopup="dialog"></button></div>
       <div class="feedback"><div class="hud-offer" id="offer"></div>
       <div class="hud-message" role="status" aria-live="polite"></div></div>
-      <div class="movement-panel"><span class="movement-hint">WASD / arrows to move · drag to steer</span></div>
+      <div class="movement-panel"><span class="movement-hint">WASD / arrows · Hold left click to steer</span></div>
       <div class="actions">
         ${action("tumble", "Tumble", "Space", "Change direction")}
         ${action("gene", "Conjugate", "C", "Find a nearby cell")}

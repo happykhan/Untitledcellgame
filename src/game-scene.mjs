@@ -1,4 +1,4 @@
-import { swimInFluid } from "./input/movement.mjs";
+import { swimInFluid, swimDesktop } from "./input/movement.mjs";
 import { GENES, GENE_KEYS, WORLD_W, WORLD_H, getViewportSettings } from "./config.mjs";
 import { NPC_PALS, getPlayerPalette } from "./rendering/palettes.mjs";
 import createWorldView from "./rendering/create-world-view.mjs";
@@ -123,6 +123,7 @@ export default class GameScene extends Phaser.Scene {
     this.closeOverlay = null;
     this.killCount = 0;
     this.turnRate = 0;
+    this.desktopSteering = false;
     this.tumbleDirection = 1;
     this.thrustAngle = -Math.PI / 2; // initially pointing up
     this.fissionScale = { x: 1, y: 1 };
@@ -281,27 +282,15 @@ export default class GameScene extends Phaser.Scene {
   _handleMovement(delta, dt) {
     const baseSpeed = getSwimmingSpeed(this.activeGenes);
 
-    const tumbleKey = this.cursors.space.isDown || this.wasd.space.isDown;
-    if (tumbleKey) this._tumble();
+    const direction = this._swimDirection();
+    if (Phaser.Input.Keyboard.JustDown(this.cursors.space)) this._tumble(direction);
     if (this.tumbling) {
       this.tumbleTimer -= delta;
       if (this.tumbleTimer <= 0) this.tumbling = false;
     }
 
-    const up = this.cursors.up.isDown || this.wasd.up.isDown;
-    const down = this.cursors.down.isDown || this.wasd.down.isDown;
-    const left = this.cursors.left.isDown || this.wasd.left.isDown;
-    const right = this.cursors.right.isDown || this.wasd.right.isDown;
-
-    const touch = this.swimInput.vector;
-    let direction = touch;
-    if (!this.swimInput.gesture) {
-      const x = Number(right) - Number(left);
-      const y = Number(down) - Number(up);
-      const length = Math.hypot(x, y) || 1;
-      direction = { x: x / length, y: y / length };
-    }
-    const motion = swimInFluid({
+    const swim = this.desktopSteering ? swimDesktop : swimInFluid;
+    const motion = swim({
       heading: this.player.rotation - Math.PI / 2,
       turnRate: this.turnRate,
       velocity: this.player.body.velocity,
@@ -838,11 +827,25 @@ export default class GameScene extends Phaser.Scene {
     else this.scene.resume();
   }
 
-  _tumble() {
+  _swimDirection() {
+    const pointer = this.swimInput.vector;
+    const gesture = this.swimInput.gesture;
+    if (gesture && !gesture.mouse) {
+      this.desktopSteering = false;
+      return pointer;
+    }
+    const held = (key) => Number(this.cursors[key].isDown || this.wasd[key].isDown);
+    const x = held("right") - held("left");
+    const y = held("down") - held("up");
+    const length = Math.hypot(x, y);
+    if (length || gesture) this.desktopSteering = true;
+    return length ? { x: x / length, y: y / length } : pointer;
+  }
+
+  _tumble(direction = this._swimDirection()) {
     if (!getAbilityAvailability(this, null).tumble) return;
     this.tumbling = true;
     this.tumbleTimer = 400;
-    const direction = this.swimInput.vector;
     const desired = Math.atan2(direction.y, direction.x);
     const difference = Math.atan2(Math.sin(desired - this.thrustAngle), Math.cos(desired - this.thrustAngle));
     this.tumbleDirection = Math.hypot(direction.x, direction.y) > 0 ? Math.sign(difference) || 1 : 1;
@@ -853,6 +856,13 @@ export default class GameScene extends Phaser.Scene {
     this.swimInput = new SwimInput({
       input: this.game.canvas,
       guide: new SwimGuide(),
+      getCellPosition: () => {
+        const camera = this.cameras.main;
+        return {
+          x: (this.player.x - camera.worldView.x) * camera.zoom,
+          y: (this.player.y - camera.worldView.y) * camera.zoom,
+        };
+      },
       canSwim: () => canControlCell(this),
     });
   }
@@ -865,7 +875,6 @@ export default class GameScene extends Phaser.Scene {
       down: Phaser.Input.Keyboard.KeyCodes.S,
       left: Phaser.Input.Keyboard.KeyCodes.A,
       right: Phaser.Input.Keyboard.KeyCodes.D,
-      space: Phaser.Input.Keyboard.KeyCodes.SPACE,
       fiss: Phaser.Input.Keyboard.KeyCodes.F,
       bact: Phaser.Input.Keyboard.KeyCodes.B,
       conj: Phaser.Input.Keyboard.KeyCodes.C,
