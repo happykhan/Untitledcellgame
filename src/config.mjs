@@ -21,14 +21,14 @@ export const GENES = {
     symbol: "F",
     desc: "Motility",
     effect: "40% faster swimming; costs extra energy",
-    short: "+40% swim",
+    short: "+40% speed, uses more energy",
   },
   MEMBRANE: {
     color: 0xff8800,
     symbol: "M",
     desc: "Protection",
     effect: "More time to escape predation; 15% slower",
-    short: "Escape time↑",
+    short: "More escape time, −15% speed",
   },
   TOXIN: {
     color: 0xcc44ff,

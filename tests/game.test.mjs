@@ -193,6 +193,8 @@ test("conjugation cancels before transfer if the target moves out of range", () 
   const s = scene();
   s.conjTarget = { active: true, x: 1900, y: 1600, genes: new Set(["TOXIN"]) };
   s.conjTimer = 1790;
+  let message;
+  s.hud.notify = (t) => (message = t);
   let cleared = false;
   s.fxGfx.clear = () => {
     cleared = true;
@@ -201,6 +203,7 @@ test("conjugation cancels before transfer if the target moves out of range", () 
   assert.equal(s.conjTarget, null);
   assert.equal(s.activeGenes.has("TOXIN"), false);
   assert.equal(cleared, true);
+  assert.match(message, /try again/);
 });
 
 test("feeding clears the low-energy pulse and a pending pulse does not restart it", () => {
@@ -343,7 +346,16 @@ test("score entry releases captured gameplay keys and a new run restores them", 
   };
   globalThis.document = {
     createElement() {
-      return { style: {}, remove() {} };
+      return {
+        style: {},
+        setAttribute() {},
+        addEventListener() {},
+        showModal() {},
+        remove() {},
+        querySelector() {
+          return { focus() {}, addEventListener() {} };
+        },
+      };
     },
     body: {
       appendChild() {
@@ -430,4 +442,94 @@ test("fast contact with a descendant cannot damage it", () => {
   s.player.body.velocity.x = 300;
   s._collideNPC(daughter);
   assert.equal(daughter.hp, 3);
+});
+
+test("steering remains available during danger and division only starts after escape", () => {
+  const s = scene();
+  s.predator = { x: 1650, y: 1600 };
+  let resets = 0;
+  s.swimInput.reset = () => resets++;
+  s._triggerFission();
+  assert.equal(resets, 0);
+  s.predator.x = 2000;
+  s.engulfing = true;
+  s._triggerFission();
+  assert.equal(resets, 0);
+  s.engulfing = false;
+  s._triggerFission();
+  assert.equal(resets, 1);
+  assert.equal(s.fissioning, true);
+});
+
+test("empty burst retains energy and cooldown", () => {
+  const s = scene();
+  s.npcCells = [];
+  s.bacterioTimer = 0;
+  let message;
+  s.hud.notify = (t) => (message = t);
+  s._fireBacteriocin();
+  assert.equal(s.energy, 175);
+  assert.equal(s.bacterioTimer, 0);
+  assert.match(message, /No rivals/);
+});
+
+test("duplicate and full-slot pickups tell players why without repeating every frame", () => {
+  const s = scene(),
+    messages = [];
+  s.hud.notify = (t) => messages.push(t);
+  const pick = (key) => ({ active: true, getData: () => key });
+  s._collectGene(null, pick("HSP"));
+  s._collectGene(null, pick("HSP"));
+  s.activeGenes.add("CSP");
+  s._collectGene(null, pick("TOXIN"));
+  assert.equal(messages.length, 2);
+  assert.match(messages[0], /Already/);
+  assert.match(messages[1], /full/);
+});
+
+test("reduced motion leaves the low-energy player visible and transfer steady", () => {
+  const s = scene();
+  s.dyingPulse = true;
+  s.motionPreference = { matches: true };
+  s._pulseLow();
+  assert.equal(s.playerAlpha, 1);
+  s.conjTarget = { active: true, x: 1610, y: 1600 };
+  s.conjTimer = 0;
+  s.conjDuration = 1800;
+  const alphas = [];
+  s.fxGfx.lineStyle = (w, c, a) => alphas.push(a);
+  s.fxGfx.lineBetween = () => {};
+  s._updateConjugation(100);
+  s._updateConjugation(150);
+  assert.equal(alphas[0], alphas[1]);
+});
+
+test("a lost preview cannot transfer a different neighbour's trait", () => {
+  const s = scene();
+  const offered = { active: true, x: 1780, y: 1600, genes: new Set(["CSP"]) };
+  s.npcCells = [offered, { active: true, x: 1650, y: 1600, genes: new Set(["TOXIN"]) }];
+  s.offeredDonor = offered;
+  s._startConjugation();
+  assert.ok(!s.conjTarget);
+  offered.x = 1700;
+  s._startConjugation();
+  assert.equal(s.conjTarget, offered);
+});
+
+test("division waits for a transfer so it cannot silently discard the donor", () => {
+  const s = scene();
+  const donor = { active: true, x: 1610, y: 1600, genes: new Set(["TOXIN"]) };
+  s.conjTarget = donor;
+  s._triggerFission();
+  assert.equal(s.fissioning, false);
+  assert.equal(s.conjTarget, donor);
+  s.conjDuration = 1800;
+  s.conjTimer = 1790;
+  s.fxGfx.lineStyle = s.fxGfx.lineBetween = () => {};
+  s.time.delayedCall = () => {};
+  s._updateConjugation(20);
+  s._triggerFission();
+  assert.equal(s.fissioning, true);
+  s._completeFission();
+  assert.ok(s.daughters[0].genes.has("TOXIN"));
 });

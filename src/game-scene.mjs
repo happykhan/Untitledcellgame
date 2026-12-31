@@ -12,6 +12,9 @@ import {
   findConjugationTarget,
   getUsefulGene,
   CONJUGATION_RANGE,
+  CHASE_RANGE,
+  BURST_ENERGY,
+  burstTargets,
 } from "./domain/game-rules.mjs";
 import { loadScoreboard, saveRunScore } from "./domain/score-store.mjs";
 import createHudState from "./ui/create-hud-state.mjs";
@@ -25,7 +28,7 @@ export default class GameScene extends Phaser.Scene {
     super("Game");
   }
 
-  create() {
+  create({ replay = false } = {}) {
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
 
@@ -45,6 +48,8 @@ export default class GameScene extends Phaser.Scene {
       .setDepth(10);
     this.player.body.setCircle(16, -14, -14);
 
+    this.donorRing = this.add.graphics().setDepth(18);
+    this.offeredDonor = null;
     this.fxGfx = this.add.graphics().setDepth(20);
 
     this.npcCells = [];
@@ -80,6 +85,7 @@ export default class GameScene extends Phaser.Scene {
       this.cameras.main.setZoom(this.viewport.zoom);
       this.cameras.main.centerOn(this.player.x, this.player.y);
       this.swimInput?.reset();
+      this.swimInput?.guide.clear();
       this.worldView?.resize(gameSize.width, gameSize.height);
     };
     this.scale.on("resize", resize);
@@ -157,7 +163,11 @@ export default class GameScene extends Phaser.Scene {
     this._createHUD();
     this._setupKeyboard();
     this._setupTouch();
-    this._showInstructions();
+    this.motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    this.lastRejected = null;
+    this.inherited = new Set();
+    if (replay) this.showingInstructions = false;
+    else this._showInstructions();
     const onVisibility = () => {
       if (document.hidden && this.alive && !this.showingInstructions && !this.paused) this._togglePause();
     };
@@ -190,6 +200,13 @@ export default class GameScene extends Phaser.Scene {
     this.flagPhase += ((0.12 + this.flagSpeed * 0.18) * frameDelta) / 16.667;
     this.swimInput.draw();
     this._updateHUD(time);
+    if (!this.alive) return;
+    this.donorRing.clear();
+    const donor = this.conjTarget || this.offeredDonor;
+    if (donor?.active) {
+      this.donorRing.lineStyle(2 / this.viewport.zoom, 0xbcefd8, 0.9);
+      this.donorRing.strokeCircle(donor.x, donor.y, 34 * this.viewport.cellScale + 8);
+    }
   }
 
   _updateWorld(delta, dt) {
@@ -253,6 +270,10 @@ export default class GameScene extends Phaser.Scene {
 
   _pulseLow() {
     if (!this.alive || this.dying || !this.dyingPulse) return;
+    if (this.motionPreference?.matches) {
+      this.playerAlpha = 1;
+      return;
+    }
     this.playerAlpha = this.playerAlpha > 0.6 ? 0.35 : 1.0;
     this.time.delayedCall(220, () => this._pulseLow());
   }
@@ -333,7 +354,15 @@ export default class GameScene extends Phaser.Scene {
     if (!pick.active) return;
     const key = pick.getData("geneKey");
     if (this.activeGenes.size >= 3 || this.activeGenes.has(key)) {
-      this.tweens.add({ targets: pick, alpha: 0.3, duration: 250, yoyo: true });
+      if (this.lastRejected?.key !== key || this.time.now - this.lastRejected.time > 4000) {
+        this.lastRejected = { key, time: this.time.now };
+        this.hud.notify(
+          this.activeGenes.has(key)
+            ? "Already carrying " + GENES[key].desc
+            : "All three trait slots are full",
+          this.time.now,
+        );
+      }
       return;
     }
     pick.destroy();
@@ -473,9 +502,14 @@ export default class GameScene extends Phaser.Scene {
 
   _fireBacteriocin() {
     if (!getAbilityAvailability(this, null).burst) return;
-    this.energy -= 30;
+    const { range, targets } = burstTargets(this);
+    if (!targets.length) {
+      this.hud.notify("No rivals in range · energy kept", this.time.now);
+      return;
+    }
+    this.energy -= BURST_ENERGY;
     this.bacterioTimer = 5000;
-    const range = this.activeGenes.has("TOXIN") ? 210 : 140;
+
     const px = this.player.x,
       py = this.player.y;
     const ring = this.add.graphics().setDepth(18).setPosition(px, py);
@@ -490,22 +524,30 @@ export default class GameScene extends Phaser.Scene {
       ease: "Power2",
       onComplete: () => ring.destroy(),
     });
-    this.hud.notify("Bacteriocin: clears rival bacteria · costs 30 energy", this.time.now);
-    this.npcCells.forEach((c) => {
-      if (c.active && Phaser.Math.Distance.Between(px, py, c.x, c.y) < range) this._killCell(c);
-    });
+    this.hud.notify(
+      "Burst hit " +
+        targets.length +
+        (targets.length === 1 ? " rival" : " rivals") +
+        " · −" +
+        BURST_ENERGY +
+        " energy",
+      this.time.now,
+    );
+    targets.forEach((c) => this._killCell(c));
   }
 
   _startConjugation() {
-    const target = findConjugationTarget(
-      this.player,
-      [...this.daughters, ...this.npcCells],
-      this.activeGenes,
-    );
+    if (!this.offeredDonor) return;
+    const target = findConjugationTarget(this.player, [this.offeredDonor], this.activeGenes);
+    if (!target) {
+      this.hud.notify("Donor moved away · get closer and try again", this.time.now);
+      return;
+    }
     if (!getAbilityAvailability(this, target).conjugate) return;
+    this.offeredDonor = null;
     this.conjTarget = target;
     this.conjTimer = 0;
-    this.hud.notify("Conjugation: stay close to copy a useful trait", this.time.now);
+    this.hud.notify("Stay close while you copy DNA", this.time.now);
   }
 
   _updateConjugation(delta) {
@@ -514,6 +556,12 @@ export default class GameScene extends Phaser.Scene {
       !this.conjTarget.active ||
       Math.hypot(this.player.x - this.conjTarget.x, this.player.y - this.conjTarget.y) >= CONJUGATION_RANGE
     ) {
+      this.hud.notify(
+        this.conjTarget.active
+          ? "Too far away · move closer and try again"
+          : "Donor lost · find another cell",
+        this.time.now,
+      );
       this.conjTarget = null;
       this.fxGfx.clear();
       return;
@@ -522,7 +570,11 @@ export default class GameScene extends Phaser.Scene {
     const t = this.conjTimer / this.conjDuration;
 
     this.fxGfx.clear();
-    this.fxGfx.lineStyle(2, 0xffff55, 0.4 + Math.sin(t * Math.PI * 6) * 0.4);
+    this.fxGfx.lineStyle(
+      2,
+      0xffff55,
+      this.motionPreference?.matches ? 0.85 : 0.4 + Math.sin(t * Math.PI * 6) * 0.4,
+    );
     this.fxGfx.lineBetween(this.player.x, this.player.y, this.conjTarget.x, this.conjTarget.y);
 
     if (this.conjTimer >= this.conjDuration) {
@@ -533,12 +585,16 @@ export default class GameScene extends Phaser.Scene {
         if (!this.activeGenes.has(key)) {
           this.activeGenes.add(key);
           this.hud.notify("Gene copied: " + GENES[key].effect + ". The donor keeps its copy.", this.time.now);
-          this.playerAlpha = 0.4;
+          if (!this.motionPreference?.matches) this.playerAlpha = 0.4;
           this.time.delayedCall(150, () => {
             this.playerAlpha = 1.0;
           });
         }
-      }
+      } else
+        this.hud.notify(
+          geneArr.length ? "All three trait slots are full" : "No new traits to copy",
+          this.time.now,
+        );
       this.conjTarget = null;
     }
   }
@@ -547,7 +603,7 @@ export default class GameScene extends Phaser.Scene {
     const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, this.predator.x, this.predator.y);
     if (this.engulfing) {
       this.predator.body.setVelocity(0, 0);
-    } else if (dist < 300) {
+    } else if (dist < CHASE_RANGE) {
       this.physics.moveToObject(this.predator, this.player, 130);
     } else {
       if (!this.predator.wanderTimer || this.predator.wanderTimer <= 0) {
@@ -584,7 +640,7 @@ export default class GameScene extends Phaser.Scene {
         if (this.alive) this._lyse("LYSED BY PREDATOR");
         return;
       }
-      this.playerAlpha = 0.2;
+      if (!this.motionPreference?.matches) this.playerAlpha = 0.2;
       this.time.delayedCall(120, () => {
         this.playerAlpha = 1.0;
         this.time.delayedCall(120, doPulse);
@@ -721,7 +777,13 @@ export default class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, d, () => this._collideNPC(d), null, this);
 
     this.divisionCount++;
-    this.hud.notify("Binary fission: both cells inherited your traits · +1 descendant", this.time.now);
+    this.inherited = new Set(d.genes);
+    this.hud.notify(
+      d.genes.size
+        ? "Division complete · both cells kept your traits"
+        : "Division complete · one new descendant",
+      this.time.now,
+    );
     this.feedGlow = 1;
     this.fissionScale = { x: 1, y: 0.75 };
     this.tweens.add({ targets: this.fissionScale, y: 1, duration: 450, ease: "Sine.easeOut" });
@@ -761,14 +823,17 @@ export default class GameScene extends Phaser.Scene {
   _updateHUD(time) {
     if (time < this.nextHudUpdate) return;
     this.nextHudUpdate = time + 100;
-    this.hud.update(createHudState(this), time);
+    const state = createHudState(this);
+    this.offeredDonor = state.offeredDonor;
+    this.hud.update(state, time);
   }
 
   _togglePause() {
     if (!this.alive || this.dying || this.showingInstructions) return;
     this.paused = !this.paused;
     this.swimInput.reset();
-    this.hud.setPaused(this.paused);
+    this.input.keyboard.resetKeys();
+    this.hud.setPaused(this.paused, this.activeGenes);
     if (this.paused) this.scene.pause();
     else this.scene.resume();
   }
@@ -854,7 +919,6 @@ export default class GameScene extends Phaser.Scene {
     this.physics.pause();
     this.hud.root.hidden = true;
     this.closeOverlay = showInstructions({
-      isMobile: window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 700,
       onStart: () => {
         this.showingInstructions = false;
         this.physics.resume();
@@ -873,24 +937,29 @@ export default class GameScene extends Phaser.Scene {
     const elapsed = Math.floor(this.elapsedMs / 1000);
     const score = getRunScore(this.elapsedMs, this.divisionCount);
     this.closeOverlay?.();
+    const { lastName } = loadScoreboard();
+    const result = {
+      id: globalThis.crypto?.randomUUID?.() ?? Date.now() + "-" + Math.random(),
+      name: lastName || "ANON",
+      score,
+      elapsed,
+      kills: this.killCount,
+      divisions: this.divisionCount,
+      date: Date.now(),
+    };
+    const saved = saveRunScore(result);
     this.closeOverlay = showGameOver({
       reason,
       elapsed,
-      score,
-      kills: this.killCount,
       divisions: this.divisionCount,
-      ...loadScoreboard(),
-      onPlayAgain: (name) => {
-        saveRunScore({
-          name,
-          score,
-          elapsed,
-          kills: this.killCount,
-          divisions: this.divisionCount,
-          date: Date.now(),
-        });
-        this.scene.restart();
-      },
+      score,
+      lastName,
+      saved,
+      scores: loadScoreboard().scores,
+      runId: result.id,
+      inherited: [...(this.inherited || [])].map((key) => GENES[key].desc),
+      rename: (name) => saveRunScore({ ...result, name }),
+      onPlayAgain: () => this.scene.restart({ replay: true }),
     });
   }
 }

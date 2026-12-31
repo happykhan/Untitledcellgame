@@ -145,12 +145,71 @@ test("the conjugation action previews the exact useful donor trait", () => {
 });
 
 test("danger overrides food and division cues and points away from the predator", () => {
-  const run = state({ foodGroup: { getChildren: () => [
-    { active: false, x: 1, y: 0 }, { active: true, x: 0, y: 20 }, { active: true, x: 40, y: 0 },
-  ] } });
+  const run = state({
+    foodGroup: {
+      getChildren: () => [
+        { active: false, x: 1, y: 0 },
+        { active: true, x: 0, y: 20 },
+        { active: true, x: 40, y: 0 },
+      ],
+    },
+  });
   assert.deepEqual(createHudState(run).hint, { angle: Math.PI / 2, danger: false });
   run.energy = 170;
   assert.equal(createHudState(run).hint, null);
   run.predator = { x: 85, y: 0 };
   assert.deepEqual(createHudState(run).hint, { angle: Math.PI, danger: true });
+});
+
+test("status and prompt agree at the division threshold and during a chase", () => {
+  const run = state({ energy: 150.03, divisionCount: 1 });
+  const ready = createHudState(run);
+  assert.equal(ready.energyLabel, "150+");
+  assert.equal(ready.lineage, "1 descendant");
+  run.predator = { x: 100, y: 0 };
+  const danger = createHudState(run);
+  assert.equal(danger.actions.divide.enabled, false);
+  assert.match(danger.actions.divide.detail, /clear/);
+  assert.doesNotMatch(danger.energyCaption, /divide/i);
+});
+
+test("copy preview includes costs, then shows progress", () => {
+  const donor = { x: 20, y: 0, active: true, genes: new Set(["MEMBRANE"]) };
+  const run = state({ npcCells: [donor] });
+  assert.match(createHudState(run).offer, /15% speed/);
+  donor.genes = new Set(["FLAGELLUM"]);
+  assert.match(createHudState(run).offer, /energy/);
+  run.conjTarget = donor;
+  run.conjTimer = 900;
+  run.conjDuration = 1800;
+  assert.match(createHudState(run).actions.gene.detail, /50%/);
+});
+
+test("renaming a completed run updates its record without duplicating it", () => {
+  const values = new Map();
+  const storage = { getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v) };
+  const run = { id: "one", name: "ANON", score: 1005, elapsed: 5, kills: 0, divisions: 1 };
+  assert.equal(saveRunScore(run, storage), "saved");
+  assert.equal(loadScoreboard(storage).scores.length, 1);
+  saveRunScore({ ...run, name: "Alex" }, storage);
+  assert.deepEqual(loadScoreboard(storage).scores, [{ ...run, name: "Alex" }]);
+});
+
+test("donor stays selected until it leaves range, and Burst explains disabled states", () => {
+  const donor = { active: true, x: 85, y: 0, genes: new Set(["HSP"]) };
+  const near = { active: true, x: 35, y: 0, genes: new Set(["CSP"]) };
+  const run = state({ npcCells: [donor, near], offeredDonor: donor });
+  let hud = createHudState(run);
+  assert.equal(hud.offeredDonor, donor);
+  assert.match(hud.actions.burst.detail, /donor/);
+  donor.x = 145;
+  assert.equal(createHudState(run).offeredDonor, near);
+  run.energy = 23;
+  assert.match(createHudState(run).actions.burst.detail, /Need/);
+  run.energy = 90;
+  run.conjTarget = near;
+  run.conjTimer = 0;
+  run.conjDuration = 1800;
+  assert.equal(createHudState(run).actions.burst.enabled, false);
+  assert.equal(getAbilityAvailability(run, near).burst, false);
 });

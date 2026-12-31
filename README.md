@@ -15,7 +15,7 @@ Grow your lineage by finding nutrients, coping with environmental stress and rep
 - **Energy bar** — drains over time and with movement. Eat orange nutrient particles to refill.
 - **Temperature** — cycles between optimal (37°C), heat stress (55–70°C) and cold stress (10–20°C). Off-optimal temperatures multiply energy drain.
 - **Fluid motion** — the body turns before thrust follows its long axis. Strong drag damps sideways slip; releasing the control lets the cell settle into the ambient current. Tumble briefly reorients in place.
-- **Lineage** — the persistent goal shows descendants produced and the next action. Earlier kill-based scores stay stored separately from the new lineage leaderboard.
+- **Lineage** — the persistent goal shows descendants produced and the next action. The best 20 runs save on this device as soon as the results appear. Edit your name without starting a new run, then tap Play again to swim immediately. Earlier kill-based scores stay stored separately.
 
 ### Genes
 
@@ -33,8 +33,8 @@ Take up floating DNA through **transformation**, or copy a useful trait from a l
 
 - **NPC bacteria** — wander the world; each carries 1–2 genes. They compete for nutrients and can donate useful genes. Fast repeated contacts or bacteriocin can kill rivals and release DNA, but do not earn points.
 - **Predator** (large red eukaryote) — chases when close. The predator stops to engulf you on contact. Swim clear within 1.44 seconds (2.16 with protection). The Protection trait gives more escape time.
-- **Fission** (F / DIVIDE button) — requires energy > 150. Splits you into two cells; both cells retain your traits, and the daughter wanders and feeds. The membrane constricts and the two cells separate along the swimming axis. Your remaining energy is halved; your adaptation slots stay filled.
-- **Bacteriocin** (B) — fires an expanding antimicrobial ring; affects nearby rival bacteria and spares descendants. 5-second cooldown, costs 30 energy. Toxin gene increases range.
+- **Fission** (F / DIVIDE button) — requires energy > 150 and a clear escape from any pursuing predator. Splits you into two cells; both cells retain your traits, and the daughter wanders and feeds. The membrane constricts and the two cells separate along the swimming axis. Your remaining energy is halved; your adaptation slots stay filled.
+- **Bacteriocin** (B) — fires an expanding antimicrobial ring; affects nearby rival bacteria and spares descendants. Hits cost 30 energy with a 5-second cooldown. Empty shots keep your energy. Burst and Divide are locked while copying a trait. Toxin gene increases range.
 - **Conjugation** (C) — extend a pilus to a nearby cell and copy one of its useful genes without removing the donor copy. Takes ~2 seconds; requires proximity.
 
 ---
@@ -44,7 +44,7 @@ Take up floating DNA through **transformation**, or copy a useful trait from a l
 ### Mobile
 - **Hold and drag** the water to aim your swimming direction. The cell turns and then swims along its body axis. Short drags swim slowly; longer drags reach full speed. Release to stop active swimming; ambient flow remains. The stick follows your first finger, even across buttons. Reverse with a short drag back after a long stroke. A gold arrow points to food until division is ready. A red arrow takes priority and points away from a pursuing predator.
 - **Tumble / Conjugate / Burst / Divide** sit in a right-thumb cluster. Use a second finger for abilities while steering. Disabled buttons indicate unavailable abilities.
-- **Pause** at the top-right freezes the world. Switching away from the tab also pauses it.
+- **Pause** at the top-right freezes the world. Switching away from the tab also pauses it. **Traits · Help** opens the same pause screen with carried traits, costs and controls. The circled cell is the current donor.
 
 ### Desktop
 | Key | Action |

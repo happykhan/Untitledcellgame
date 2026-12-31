@@ -1,3 +1,10 @@
+import { showPause } from "./run-overlays.mjs";
+
+function setText(el, value) {
+  const text = String(value);
+  if (el.textContent !== text) el.textContent = text;
+}
+
 // Native controls stay sharp and retain their touch size at every camera zoom.
 export default class CellHUD {
   constructor({ onDivide, onBurst, onConjugate, onTumble, onTogglePause }) {
@@ -12,7 +19,7 @@ export default class CellHUD {
     };
     const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
     const action = (name, label, key, detail) =>
-      `<button class="action action--${name}" data-action="${name}" aria-label="${label} (${key})">${icon(name)}<span><strong>${label}</strong><small>${detail}</small></span><kbd>${key}</kbd></button>`;
+      `<button class="action action--${name}" data-action="${name}" aria-label="${label} (${key})" aria-describedby="detail-${name}">${icon(name)}<span><strong>${label}</strong><small id="detail-${name}">${detail}</small></span><kbd>${key}</kbd></button>`;
     this.root = document.createElement("div");
     this.root.className = "cell-hud";
     this.root.innerHTML = `
@@ -25,17 +32,16 @@ export default class CellHUD {
         </div>
         <div class="run-info"><span><strong data-score>0</strong> pts</span><span data-temperature>37°C</span><button class="pause-button" data-action="pause" aria-label="Pause game">${icon("pause")}</button></div>
       </div>
-      <div class="life-goal"><strong>Grow your lineage</strong><span data-lineage>0 descendants produced</span><small data-goal>Feed to build energy for division</small></div>
-      <div class="gene-panel"><span class="hud-label">Adaptations</span><div class="gene-slots">${[0, 1, 2].map(() => '<div class="gene-slot"><span>Empty</span></div>').join("")}</div></div>
-      <div class="hud-message" role="status" aria-live="polite"></div>
+      <div class="lineage-row"><span data-lineage></span><button type="button" data-action="traits" aria-haspopup="dialog"></button></div>
+      <div class="feedback"><div class="hud-offer" id="offer"></div>
+      <div class="hud-message" role="status" aria-live="polite"></div></div>
       <div class="movement-panel"><span class="movement-hint">WASD / arrows to move · drag to steer</span></div>
       <div class="actions">
         ${action("tumble", "Tumble", "Space", "Change direction")}
         ${action("gene", "Conjugate", "C", "Find a nearby cell")}
         ${action("burst", "Burst", "B", "30 energy")}
         ${action("divide", "Divide", "F", "Over 150 energy")}
-      </div>
-      <div class="pause-banner" hidden><h1>Adrift</h1><p>Your microscopic world is paused.</p><button data-action="resume">Resume swimming</button></div>`;
+      </div>`;
     document.body.appendChild(this.root);
     this.bearing = this.root.querySelector(".swim-bearing");
     this.energy = this.root.querySelector("[data-energy]");
@@ -45,11 +51,12 @@ export default class CellHUD {
     this.score = this.root.querySelector("[data-score]");
     this.temperature = this.root.querySelector("[data-temperature]");
     this.lineage = this.root.querySelector("[data-lineage]");
-    this.goal = this.root.querySelector("[data-goal]");
-    this.slots = [...this.root.querySelectorAll(".gene-slot")];
+    this.onTogglePause = onTogglePause;
     this.buttons = Object.fromEntries(
       [...this.root.querySelectorAll("[data-action]")].map((button) => [button.dataset.action, button]),
     );
+    this.offer = this.root.querySelector(".hud-offer");
+    this.buttons.gene.setAttribute("aria-describedby", "detail-gene offer");
     this.message = this.root.querySelector(".hud-message");
     const actions = {
       divide: onDivide,
@@ -57,13 +64,13 @@ export default class CellHUD {
       gene: onConjugate,
       tumble: onTumble,
       pause: onTogglePause,
-      resume: onTogglePause,
+      traits: onTogglePause,
     };
     const activate = (event) => {
       const button = event.target.closest("[data-action]");
       if (!button || button.disabled) return;
       actions[button.dataset.action]();
-      if (!["pause", "resume"].includes(button.dataset.action)) button.blur();
+      if (event.detail && !["pause", "traits"].includes(button.dataset.action)) button.blur();
     };
     this.root.addEventListener("click", activate);
     // Browsers may omit click for the second thumb while the first steers.
@@ -76,67 +83,65 @@ export default class CellHUD {
 
   positionBearing(x, y) {
     if (this.bearing.hidden) return;
-    this.bearing.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
+    const position = `${Math.round(x)}px ${Math.round(y)}px`;
+    if (position !== this.lastPosition) {
+      this.bearing.style.translate = position;
+      this.lastPosition = position;
+    }
   }
 
-  setPaused(paused) {
-    this.root.querySelector(".pause-banner").hidden = !paused;
-    this.buttons.pause.setAttribute("aria-label", paused ? "Resume game" : "Pause game");
-    if (paused) this.buttons.resume.focus();
-    else this.buttons.pause.focus();
+  setPaused(paused, genes) {
+    if (paused) {
+      this.returnFocus = this.root.contains(document.activeElement)
+        ? document.activeElement
+        : this.buttons.pause;
+      this.closePause = showPause(genes, this.onTogglePause);
+    } else {
+      this.closePause?.();
+      this.closePause = null;
+      this.returnFocus?.focus({ preventScroll: true });
+    }
   }
 
   update(state, time) {
-    this.bearing.hidden = !state.hint;
+    if (this.bearing.hidden === !!state.hint) this.bearing.hidden = !state.hint;
     if (state.hint) {
       this.bearing.classList.toggle("danger", state.hint.danger);
       this.bearing.style.transform = `rotate(${state.hint.angle}rad) translateX(54px)`;
     }
-    this.energy.textContent = `${state.energy} / ${state.maxEnergy}`;
-    this.fill.style.width = `${Math.min(100, (state.energy / state.maxEnergy) * 100)}%`;
-    this.track.setAttribute("aria-valuenow", state.energy);
-    this.track.setAttribute("aria-valuemax", state.maxEnergy);
-    this.track.querySelector("i").style.left = `${state.divisionPercent}%`;
-    this.root.dataset.energy = state.energyState;
-    this.caption.textContent = state.hint?.danger ? "Swim away now!" : state.energyCaption;
-    this.score.textContent = state.score;
-    this.temperature.textContent = state.temperature;
-    this.temperature.dataset.stress = state.temperatureStress;
-    this.lineage.textContent = state.lineage;
-    this.goal.textContent = state.goal;
+    if (this.previousEnergy !== state.energy) {
+      this.previousEnergy = state.energy;
+      this.fill.style.width = (state.energy / state.maxEnergy) * 100 + "%";
+      this.track.setAttribute("aria-valuenow", state.energy);
+    }
+    setText(this.energy, state.energyLabel + " / " + state.maxEnergy);
+    if (this.root.dataset.energy !== state.energyState) this.root.dataset.energy = state.energyState;
+    setText(this.caption, state.energyCaption);
+    setText(this.score, state.score);
+    setText(this.temperature, state.temperature);
+    if (this.temperature.dataset.stress !== state.temperatureStress)
+      this.temperature.dataset.stress = state.temperatureStress;
+    setText(this.lineage, state.lineage);
+    setText(this.buttons.traits, "Traits " + state.genes.length + "/3 · Help");
     for (const [name, action] of Object.entries(state.actions)) {
-      this.buttons[name].disabled = !action.enabled;
-      this.buttons[name].querySelector("small").textContent = action.detail;
+      const button = this.buttons[name];
+      if (button.disabled === action.enabled) button.disabled = !action.enabled;
+      setText(button.querySelector("small"), action.detail);
     }
-    if (this.messageUntil && time > this.messageUntil) {
-      this.message.textContent = "";
-      this.messageUntil = 0;
-    }
-    this.updateGenes(state.genes);
+    const urgent = state.hint?.danger;
+    const notice = time < this.messageUntil ? this.notice : "";
+    setText(this.offer, state.offer);
+    setText(this.message, urgent ? "Follow red to escape" : notice);
+    this.message.classList.toggle("danger", !!urgent);
   }
 
   notify(text, time) {
-    this.message.textContent = text;
-    this.messageUntil = time + 5200;
-  }
-
-  updateGenes(genes) {
-    const signature = genes.map((gene) => gene.key).join(",");
-    if (this.geneSignature === signature) return;
-    this.geneSignature = signature;
-    this.slots.forEach((slot, i) => {
-      const gene = genes[i];
-      slot.classList.toggle("occupied", !!gene);
-      slot.style.setProperty(
-        "--gene-colour",
-        gene ? "#" + gene.color.toString(16).padStart(6, "0") : "#80938d",
-      );
-      slot.textContent = gene ? `${gene.symbol} · ${gene.desc} · ${gene.short}` : "Empty";
-      slot.title = gene ? gene.effect : "Collect a floating DNA pickup";
-    });
+    this.notice = text;
+    this.messageUntil = time + 3500;
   }
 
   destroy() {
+    this.closePause?.();
     this.root.remove();
   }
 }

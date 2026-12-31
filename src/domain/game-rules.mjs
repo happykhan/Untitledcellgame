@@ -33,11 +33,26 @@ export function findConjugationTarget(player, cells, activeGenes) {
   return nearest;
 }
 
+export const descendantCount = (n) => n + (n === 1 ? " descendant" : " descendants");
+export const CHASE_RANGE = 300;
+export function inDanger({ player, predator, engulfing }) {
+  return (
+    !!engulfing || (!!predator && Math.hypot(player.x - predator.x, player.y - predator.y) < CHASE_RANGE)
+  );
+}
+export function burstTargets({ player, npcCells, activeGenes }) {
+  const range = activeGenes.has("TOXIN") ? 210 : 140;
+  return {
+    range,
+    targets: npcCells.filter((c) => c.active && Math.hypot(player.x - c.x, player.y - c.y) < range),
+  };
+}
+
 export function getAbilityAvailability(state, conjugationTarget) {
   const controllable = canControlCell(state);
   return {
-    divide: controllable && state.energy > DIVISION_ENERGY,
-    burst: controllable && state.energy >= BURST_ENERGY && state.bacterioTimer <= 0,
+    divide: controllable && !state.conjTarget && !inDanger(state) && state.energy > DIVISION_ENERGY,
+    burst: controllable && !state.conjTarget && state.energy >= BURST_ENERGY && state.bacterioTimer <= 0,
     conjugate: controllable && state.activeGenes.size < MAX_GENES && !state.conjTarget && !!conjugationTarget,
     tumble: controllable && !state.tumbling,
   };

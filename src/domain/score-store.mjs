@@ -8,7 +8,8 @@ function isScore(entry) {
     typeof entry.name === "string" &&
     Number.isFinite(entry.score) &&
     Number.isFinite(entry.elapsed) &&
-    Number.isFinite(entry.kills)
+    Number.isFinite(entry.kills) &&
+    (entry.divisions === undefined || (Number.isSafeInteger(entry.divisions) && entry.divisions >= 0))
   );
 }
 
@@ -31,12 +32,16 @@ export function loadScoreboard(storage) {
 }
 
 export function saveRunScore(result, storage) {
-  const scores = [...loadScoreboard(storage).scores, result].sort((a, b) => b.score - a.score).slice(0, 20);
+  const previous = loadScoreboard(storage).scores;
+  const scores = [result, ...previous.filter((s) => !result.id || s.id !== result.id)]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 20);
   try {
     const store = storage ?? globalThis.localStorage;
     store.setItem(NAME_KEY, result.name);
     store.setItem(SCORE_KEY, JSON.stringify(scores));
+    return scores.includes(result) ? "saved" : "unranked";
   } catch {
-    // Storage may be unavailable; the player can still start another run.
+    return "unavailable";
   }
 }
